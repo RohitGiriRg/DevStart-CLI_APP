@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+
+import { Command } from 'commander';
+import inquirer from 'inquirer';
+import fs from 'fs';
+import path from 'path';
+import { execSync } from 'child_process';
+
+const program = new Command();
+
+program
+    .version('1.0.0')
+    .description('Devstart - Project Template Manager')
+    .option('-n, --name <name>', 'specify your project name')
+    .action(async (options) => {
+        let name = options.name;
+
+        if (!name) {
+            const response = await inquirer.prompt([
+                {
+                    type: 'input',
+                    name: 'name',
+                    message: 'Project name?',
+                    validate: input => !!input || 'Name is required'
+                }
+            ]);
+            name = response.name;
+        }
+
+        const projectPath = path.resolve(process.cwd(), name);
+
+        if (fs.existsSync(projectPath)) {
+            console.error(`❌ Folder "${name}" already exists.`);
+            process.exit(1);
+        }
+
+        fs.mkdirSync(projectPath);
+        console.log(`✅ Folder "${name}" created.`);
+
+        // Prompt to open in VS Code
+        const { openVSCode } = await inquirer.prompt([
+            {
+                type: 'confirm',
+                name: 'openVSCode',
+                message: 'Do you want to open it in VS Code now?',
+                default: true,
+            },
+        ]);
+
+        if (openVSCode) {
+            try {
+                execSync(`code "${projectPath}"`, { stdio: 'inherit' });
+            } catch (err) {
+                console.error('⚠️ Failed to open in VS Code. Is "code" CLI available in your PATH?');
+            }
+        }
+
+        console.log(`💡 Next steps:\n   cd ${name}`);
+    });
+
+program.parse(process.argv);
